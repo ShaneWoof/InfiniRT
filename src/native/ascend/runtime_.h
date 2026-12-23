@@ -54,9 +54,18 @@ struct Runtime<Device::Type::kAscend>
 
   static constexpr auto DeviceSynchronize = aclrtSynchronizeDevice;
 
-  static constexpr auto Malloc = [](void** ptr, std::size_t size) {
-    return aclrtMalloc(ptr, size, ACL_MEM_MALLOC_HUGE_FIRST);
-  };
+  // 参考 InfiniCore PR #5（950 适配）：新驱动要求 32 字节对齐分配，且 HUGE_FIRST
+  // 在部分版本/尺寸上会返回 207001，这里逐级回退（Align32+HUGE -> Align32+NORMAL -> 普通）。
+  static Error Malloc(void** ptr, std::size_t size) {
+    auto status = aclrtMallocAlign32(ptr, size, ACL_MEM_MALLOC_HUGE_FIRST);
+    if (status != ACL_SUCCESS) {
+      status = aclrtMallocAlign32(ptr, size, ACL_MEM_MALLOC_NORMAL_ONLY);
+    }
+    if (status != ACL_SUCCESS) {
+      status = aclrtMalloc(ptr, size, ACL_MEM_MALLOC_NORMAL_ONLY);
+    }
+    return status;
+  }
 
   static Error MallocHost(void**, std::size_t) { return Unsupported(); }
 
