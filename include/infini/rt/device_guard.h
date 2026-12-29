@@ -29,6 +29,7 @@ class DeviceGuard {
       return;
     }
     set_runtime_device_type(target_type);
+    scope_changed_ = true;
     const auto status = runtime::SetDevice(target_index);
     active_ = status == runtime::kSuccess;
     warn(status, "select target device");
@@ -63,6 +64,7 @@ class DeviceGuard {
   void restore() noexcept {
     if (restored_) return;
     restored_ = true;
+    if (!scope_changed_) return;
     set_runtime_device_type(previous_type_);
     if (restore_index_)
       warn(runtime::SetDevice(previous_index_), "restore previous device");
@@ -73,6 +75,7 @@ class DeviceGuard {
   bool restore_index_ = false;
   bool active_ = false;
   bool restored_ = false;
+  bool scope_changed_ = false;
 };
 
 }  // namespace infini::rt
